@@ -1,0 +1,121 @@
+#ifndef MINHEAP_H
+#define MINHEAP_H
+
+#include "Batch.h"
+
+template <typename T>
+class MinHeap {
+private:
+    T* heap;
+    int size;
+    int capacity;
+
+    bool isEarlier(T a, T b) const {
+        if (a->getExpiryDate() != b->getExpiryDate()) {
+            return a->getExpiryDate() < b->getExpiryDate();
+        }
+        return a->getBatchID() < b->getBatchID();
+    }
+
+    void resize() {
+        int newCap = capacity * 2;
+        T* newHeap = new T[newCap];
+        for (int i = 0; i < size; i++) {
+            newHeap[i] = heap[i];
+        }
+        delete[] heap;
+        heap = newHeap;
+        capacity = newCap;
+    }
+
+    void heapifyUp(int idx) {
+        while (idx > 0) {
+            int parent = (idx - 1) / 2;
+            if (isEarlier(heap[idx], heap[parent])) {
+                T temp = heap[idx];
+                heap[idx] = heap[parent];
+                heap[parent] = temp;
+                idx = parent;
+            } else {
+                break;
+            }
+        }
+    }
+
+    void heapifyDown(int idx) {
+        while (true) {
+            int leftChild = 2 * idx + 1;
+            int rightChild = 2 * idx + 2;
+            int smallest = idx;
+
+            if (leftChild < size && isEarlier(heap[leftChild], heap[smallest])) {
+                smallest = leftChild;
+            }
+            if (rightChild < size && isEarlier(heap[rightChild], heap[smallest])) {
+                smallest = rightChild;
+            }
+
+            if (smallest != idx) {
+                T temp = heap[idx];
+                heap[idx] = heap[smallest];
+                heap[smallest] = temp;
+                idx = smallest;
+            } else {
+                break;
+            }
+        }
+    }
+
+public:
+    MinHeap(int initialCap = 64) : size(0), capacity(initialCap) {
+        heap = new T[capacity];
+    }
+
+    ~MinHeap() {
+        delete[] heap;
+    }
+
+    void insert(T val) {
+        if (size == capacity) {
+            resize();
+        }
+        heap[size] = val;
+        heapifyUp(size);
+        size++;
+    }
+
+    T getMin() const {
+        if (size == 0) return nullptr;
+        return heap[0];
+    }
+
+    T extractMin() {
+        if (size == 0) return nullptr;
+        T rootVal = heap[0];
+        heap[0] = heap[size - 1];
+        size--;
+        if (size > 0) {
+            heapifyDown(0);
+        }
+        return rootVal;
+    }
+
+    bool isEmpty() const {
+        return size == 0;
+    }
+
+    int getSize() const {
+        return size;
+    }
+
+    T getAt(int idx) const {
+        if (idx < 0 || idx >= size) return nullptr;
+        return heap[idx];
+    }
+
+    void clear() {
+        size = 0;
+    }
+};
+
+#endif

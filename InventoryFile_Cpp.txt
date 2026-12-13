@@ -1,0 +1,118 @@
+#include "InventoryFile.h"
+#include "WarehouseInventory.h"
+
+InventoryFile::InventoryFile(string pFile, string bFile)
+    : productFile(pFile), batchFile(bFile) {}
+
+int InventoryFile::splitPipeLine(const string& line, string parts[], int maxParts) const {
+    int count = 0;
+    size_t start = 0;
+    size_t pos = line.find('|');
+
+    while (pos != string::npos && count < maxParts - 1) {
+        parts[count++] = line.substr(start, pos - start);
+        start = pos + 1;
+        pos = line.find('|', start);
+    }
+    if (count < maxParts) {
+        parts[count++] = line.substr(start);
+    }
+    return count;
+}
+
+bool InventoryFile::saveProducts(AVLTree<Product*>* tree) {
+    ofstream out(productFile.c_str());
+    if (!out.is_open()) return false;
+
+    int n = tree->getSize();
+    if (n > 0) {
+        Product** list = new Product*[n];
+        int actual = tree->inOrderCollect(list);
+        for (int i = 0; i < actual; i++) {
+            out << list[i]->getSku() << "|"
+                << list[i]->getBarcode() << "|"
+                << list[i]->getName() << "|"
+                << static_cast<int>(list[i]->getProductType()) << "|"
+                << list[i]->getMinimumStock() << "|"
+                << list[i]->getTotalQuantity() << "\n";
+        }
+        delete[] list;
+    }
+    out.close();
+    return true;
+}
+
+bool InventoryFile::saveBatches(MinHeap<Batch*>* heap) {
+    ofstream out(batchFile.c_str());
+    if (!out.is_open()) return false;
+
+    int n = heap->getSize();
+    for (int i = 0; i < n; i++) {
+        Batch* b = heap->getAt(i);
+        if (b != nullptr && b->getQuantity() > 0 && !b->isQuarantined()) {
+            out << b->getBatchID() << "|"
+                << b->getSku() << "|"
+                << b->getQuantity() << "|"
+                << b->getExpiryDate().toString() << "|"
+                << b->getReceivedDate().toString() << "|"
+                << static_cast<int>(b->getStorageMode()) << "\n";
+        }
+    }
+    out.close();
+    return true;
+}
+
+bool InventoryFile::loadData(WarehouseInventory* inv) {
+    ifstream pIn(productFile.c_str());
+    if (!pIn.is_open()) return false;
+
+    inv->clearAll();
+
+    string line;
+    string parts[8];
+
+    while (getline(pIn, line)) {
+        if (line.empty()) continue;
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        int fields = splitPipeLine(line, parts, 6);
+        if (fields >= 5) {
+            string sku = parts[0];
+            string barcode = parts[1];
+            string name = parts[2];
+            ProductType type = intToProductType(atoi(parts[3].c_str()));
+            int minStock = atoi(parts[4].c_str());
+            Product* p = new Product(sku, barcode, name, type, minStock, 0);
+            if (!inv->addProduct(p)) {
+                delete p;
+            }
+        }
+    }
+    pIn.close();
+
+    ifstream bIn(batchFile.c_str());
+    if (bIn.is_open()) {
+        while (getline(bIn, line)) {
+            if (line.empty()) continue;
+            if (!line.empty() && line.back() == '\r') line.pop_back();
+            int fields = splitPipeLine(line, parts, 6);
+            if (fields >= 5) {
+                int batchID = atoi(parts[0].c_str());
+                string sku = parts[1];
+                int qty = atoi(parts[2].c_str());
+                Date expDate = Date::fromString(parts[3]);
+                Date recDate = Date::fromString(parts[4]);
+
+                Product* prod = inv->searchBySKU(sku);
+                if (prod != nullptr && qty > 0) {
+                    StorageMode mode = (prod->getProductType() == PERISHABLE) ? FIFO_QUEUE : LIFO_STACK;
+                    Batch* b = new Batch(batchID, sku, qty, expDate, recDate, mode);
+                    if (!inv->stockIn(b)) {
+                        delete b;
+                    }
+                }
+            }
+        }
+        bIn.close();
+    }
+    return true;
+}

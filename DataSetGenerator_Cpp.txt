@@ -1,0 +1,65 @@
+#include <iostream>
+#include <fstream>
+#include <string>
+#include <cstdlib>
+#include <ctime>
+
+using namespace std;
+
+int main() {
+    srand(static_cast<unsigned int>(time(0)));
+
+    ofstream pOut("data/products.txt");
+    ofstream bOut("data/batches.txt");
+
+    if (!pOut.is_open() || !bOut.is_open()) {
+        cout << "Error: Could not open output files in data/ directory." << endl;
+        return 1;
+    }
+
+    string prefixes[10] = {
+        "Organic Milk", "Whole Wheat Bread", "Fresh Yogurt", "Cheddar Cheese", "Apple Juice",
+        "Steel Bolts Box", "Copper Wire Spool", "LED Bulb Pack", "Ceramic Tile Crate", "Paint Can"
+    };
+
+    int totalProducts = 1000;
+    int batchID = 50001;
+
+    for (int i = 1; i <= totalProducts; i++) {
+        string sku = "SKU-" + to_string(1000 + i);
+        string barcode = "8901000" + to_string(10000 + i);
+        int pIdx = i % 10;
+        int typeInt = (pIdx < 5) ? 0 : 2;
+        string name = prefixes[pIdx] + " #" + to_string(i);
+        int minStock = 15 + (rand() % 35);
+
+        int batchesForProduct = 1 + (i % 2);
+        int totalQty = 0;
+
+        for (int b = 0; b < batchesForProduct; b++) {
+            int qty = 10 + (rand() % 60);
+            totalQty += qty;
+
+            int expYear = 2026 + (rand() % 2);
+            int expMonth = (expYear == 2026) ? (11 + (rand() % 2)) : (1 + (rand() % 12));
+            int expDay = 1 + (rand() % 28);
+
+            string expStr = to_string(expYear) + "-" +
+                            (expMonth < 10 ? "0" : "") + to_string(expMonth) + "-" +
+                            (expDay < 10 ? "0" : "") + to_string(expDay);
+
+            string recStr = "2026-10-15";
+            int modeInt = (typeInt == 0) ? 0 : 1;
+
+            bOut << batchID++ << "|" << sku << "|" << qty << "|" << expStr << "|" << recStr << "|" << modeInt << "\n";
+        }
+
+        pOut << sku << "|" << barcode << "|" << name << "|" << typeInt << "|" << minStock << "|" << totalQty << "\n";
+    }
+
+    pOut.close();
+    bOut.close();
+
+    cout << "Successfully generated " << totalProducts << " products and " << (batchID - 50001) << " batches." << endl;
+    return 0;
+}

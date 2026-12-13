@@ -1,0 +1,30 @@
+#ifndef INVENTORYFILE_H
+#define INVENTORYFILE_H
+
+#include <string>
+#include <fstream>
+#include "AVLTree.h"
+#include "MinHeap.h"
+#include "Product.h"
+#include "Batch.h"
+
+using namespace std;
+
+class WarehouseInventory;
+
+class InventoryFile {
+private:
+    string productFile;
+    string batchFile;
+
+    int splitPipeLine(const string& line, string parts[], int maxParts) const;
+
+public:
+    InventoryFile(string pFile = "data/products.txt", string bFile = "data/batches.txt");
+
+    bool saveProducts(AVLTree<Product*>* tree);
+    bool saveBatches(MinHeap<Batch*>* heap);
+    bool loadData(WarehouseInventory* inv);
+};
+
+#endif
